@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>X Network - Login</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+        
+        body { 
+            background-color: #050505;
+            background-image: radial-gradient(circle at 50% 50%, #1a1a1a 0%, #050505 70%);
+            color: #fff; overflow: hidden; height: 100vh;
+            display: flex; justify-content: center; align-items: center; perspective: 1000px;
+            touch-action: none;
+        }
+        
+        #canvas-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+        .main-content { position: relative; z-index: 10; width: 100%; max-width: 300px; display: flex; flex-direction: column; align-items: center; padding: 0 15px; transition: max-width 0.35s ease; }
+        .main-content.wide { max-width: 350px; }
+        .main-content.more-wide { max-width: 360px; }
+
+        /* كارت تسجيل الدخول - معدّل للآيفون 6 */
+        .login-form-container {
+            width: 100%;
+            background: rgba(12, 12, 12, 0.92);
+            border: 1px solid rgba(255, 204, 0, 0.4);
+            border-radius: 16px;
+            padding: 15px 20px 20px 20px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.85), 0 0 20px rgba(255, 204, 0, 0.1);
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+            position: relative;
+            z-index: 3;
+            will-change: transform, opacity;
+        }
+
+        @supports ((-webkit-backdrop-filter: blur(12px)) or (backdrop-filter: blur(12px))) {
+            @media (min-width: 768px) {
+                .login-form-container {
+                    background: rgba(10, 10, 10, 0.75);
+                    -webkit-backdrop-filter: blur(12px);
+                    backdrop-filter: blur(12px);
+                }
+            }
+        }
+
+        .login-form-container.hide {
+            transform: scale(0.92);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* مرحلة 1: رجوع قائمة تسجيل الدخول للخلف وتصغيرها */
+        .login-form-container.recede-back {
+            transform: scale(0.82) translateY(10px);
+            opacity: 0.45;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .login-form-container.hidden-behind {
+            opacity: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* شاشة الحظر */
+        .lockout-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 10, 0.95); border-radius: 16px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 20; opacity: 0; pointer-events: none; transition: opacity 0.4s;
+            border: 1px solid #ff4d4d;
+        }
+        .lockout-overlay.show { opacity: 1; pointer-events: all; }
+        .lockout-overlay i { font-size: 40px; color: #ff4d4d; margin-bottom: 15px; animation: pulse 1.5s infinite; }
+        .lockout-overlay h3 { color: #ff4d4d; font-size: 18px; margin-bottom: 10px; text-align: center; }
+        .lockout-overlay p { color: #aaa; font-size: 14px; text-align: center; }
+        .lockout-overlay .timer { color: #ffcc00; font-size: 24px; font-weight: 900; margin-top: 10px; font-family: 'Cairo'; }
+        
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        /* صف إنجازاتك */
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .header-row label { font-size: 14px; font-weight: 800; color: #ffcc00; display: flex; align-items: center; gap: 6px; }
+        .phone-number { font-size: 14px; font-weight: 800; color: #ffcc00; cursor: pointer; text-shadow: 0 0 10px rgba(255, 204, 0, 0.4); transition: 0.2s; }
+        .phone-number:hover { transform: scale(1.05); text-shadow: 0 0 20px rgba(255, 204, 0, 0.8); }
+
+        /* النجمة */
+        .gold-star { color: #FFD700; font-size: 18px; position: relative; filter: drop-shadow(0 0 8px #FFD700); animation: goldPulse 2s infinite; }
+        .gold-star::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 2px; height: 0; background: linear-gradient(to bottom, #FFD700, transparent); animation: drip 2s infinite; }
+        @keyframes goldPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+        @keyframes drip { 0% { height: 0; opacity: 1; } 70% { height: 12px; opacity: 1; } 100% { height: 16px; opacity: 0; } }
+
+        /* منطقة السحب */
+        .swipe-area {
+            position: relative; margin-bottom: 15px;
+            height: 46px; width: 100%; background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px;
+            overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        /* حقل الإدخال */
+        .center-input {
+            position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+            width: 100%; height: 100%;
+            background: transparent; border: none; outline: none;
+            text-align: center; color: #ffcc00; font-size: 13px; font-weight: 800;
+            z-index: 4; opacity: 1; transition: opacity 0.3s, color 0.3s;
+            padding: 0 70px;
+        }
+        .center-input::placeholder { color: #888; font-weight: 400; transition: color 0.3s; }
+
+        /* رسالة التحذير */
+        .warning-text {
+            position: absolute; inset: 0; background: rgba(255, 0, 0, 0.15);
+            border-radius: 8px; color: #ff4d4d; font-size: 13px; font-weight: 800;
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; transition: opacity 0.3s; z-index: 3; pointer-events: none;
+        }
+        .warning-text.show { opacity: 1; }
+
+        /* الشخصية */
+        .avatar-container { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; z-index: 2; transition: opacity 0.3s; }
+        .avatar-icon { color: #ffcc00; font-size: 18px; }
+
+        /* الحبل الموجي */
+        .arm {
+            position: absolute; right: 25px; top: 50%; transform: translateY(-50%);
+            height: 6px; width: 0px; background: linear-gradient(90deg, #ffcc00, #fff8d6); 
+            box-shadow: 0 0 15px #ffcc00; z-index: 1; pointer-events: none; display: flex; align-items: center;
+            border-radius: 10px; transform-origin: right center; transition: z-index 0.1s;
+        }
+
+        .arm.reach { z-index: 4; }
+        .arm.waving { animation: waveMotion 0.4s infinite alternate ease-in-out; }
+        @keyframes waveMotion {
+            0% { border-radius: 10px; transform: translateY(-50%) scaleY(1) rotate(0deg); }
+            50% { border-radius: 50%; transform: translateY(-50%) scaleY(1.5) rotate(-3deg); }
+            100% { border-radius: 10px; transform: translateY(-50%) scaleY(1) rotate(3deg); }
+        }
+
+        /* اليدين */
+        .hand-svg { position: absolute; left: -16px; width: 32px; height: 32px; filter: drop-shadow(0 0 8px #ffcc00); opacity: 0; transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .open-hand { transform: rotate(-90deg); opacity: 0; }
+        .fist-hand { transform: rotate(-90deg) scale(0.5); opacity: 0; }
+        .arm.waving .open-hand { opacity: 1; }
+        .arm.reach .open-hand { opacity: 0; }
+        .arm.reach .fist-hand { opacity: 1; animation: grabFist 0.3s ease-out forwards; }
+        @keyframes grabFist { 0% { transform: rotate(-90deg) scale(0.5); } 50% { transform: rotate(-90deg) scale(1.4); } 100% { transform: rotate(-90deg) scale(1.1); } }
+
+        /* كلمة سحب - ملاصقة للشخصية */
+        .swipe-handle {
+            position: absolute; 
+            right: 28px; 
+            top: 50%; transform: translateY(-50%);
+            display: flex; align-items: center; gap: 4px; 
+            color: #ffcc00; font-size: 13px; font-weight: 800;
+            cursor: grab; z-index: 5; user-select: none; 
+            padding: 0; touch-action: none; transform-origin: left center;
+            transition: opacity 0.3s;
+            white-space: nowrap; 
+        }
+        .swipe-handle.grabbed { transform: translateY(-50%) scaleX(0.6) scaleY(0.8) skewX(15deg); color: #fff; text-shadow: 0 0 10px #fff; }
+
+        /* الأزرار */
+        .login-btn {
+            width: 100%; padding: 12px; border: none; border-radius: 8px;
+            background: linear-gradient(135deg, #ffcc00 0%, #b59224 100%);
+            color: #000; font-size: 15px; font-weight: 900;
+            cursor: pointer; box-shadow: 0 4px 15px rgba(255, 204, 0, 0.3);
+            transition: 0.3s;
+        }
+        .login-btn:hover { transform: scale(1.02); box-shadow: 0 10px 25px rgba(255, 204, 0, 0.5); }
+
+        /* زر المزيد - معدّل لتجنب التقطع في الآيفون القديم */
+        .more-btn {
+            width: 100%;
+            margin-top: 15px;
+            padding: 10px 6px;
+            background: transparent;
+            border: none;
+            color: #ffcc00;
+            font-size: 16px;
+            font-weight: 900;
+            white-space: nowrap;
+            letter-spacing: 0;
+            cursor: pointer;
+            transition: 0.2s;
+            text-shadow: 0 0 8px rgba(255, 204, 0, 0.35);
+            display: block;
+            text-align: center;
+        }
+
+        /* قائمة المزيد - مكبّرة وتطلع من خلف قائمة تسجيل الدخول وتبرز قدام */
+        .more-container {
+            width: 100%;
+            background: rgba(12, 12, 12, 0.94);
+            border: 1px solid rgba(255, 204, 0, 0.45);
+            border-radius: 18px;
+            padding: 22px 22px 24px 22px;
+            position: relative;
+            z-index: 4;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.9), 0 0 22px rgba(255, 204, 0, 0.14);
+            display: none;
+            opacity: 0;
+            transform: scale(0.8) translateY(16px);
+            transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+            will-change: transform, opacity;
+        }
+
+        @supports ((-webkit-backdrop-filter: blur(12px)) or (backdrop-filter: blur(12px))) {
+            @media (min-width: 768px) {
+                .more-container {
+                    background: rgba(10, 10, 10, 0.82);
+                    -webkit-backdrop-filter: blur(12px);
+                    backdrop-filter: blur(12px);
+                }
+            }
+        }
+
+        .more-container.show {
+            display: block;
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+
+        .more-container.recede-back {
+            opacity: 0;
+            transform: scale(0.82) translateY(12px);
+            pointer-events: none;
+        }
+
+        .more-header {
+            text-align: center;
+            color: #ffcc00;
+            font-size: 18px;
+            font-weight: 900;
+            margin-bottom: 18px;
+            padding: 0 26px;
+            text-shadow: 0 0 12px rgba(255, 204, 0, 0.4);
+        }
+
+        .more-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .more-option-btn {
+            width: 100%;
+            padding: 13px 16px;
+            background: rgba(255, 204, 0, 0.06);
+            border: 1px solid rgba(255, 204, 0, 0.3);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            text-align: right;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: transform 0.25s ease, opacity 0.28s ease, background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+        }
+
+        .more-container.show:not(.recede-back) .more-option-btn {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .more-container.show:not(.recede-back) .more-option-btn:nth-child(1) { transition-delay: 0.1s; }
+        .more-container.show:not(.recede-back) .more-option-btn:nth-child(2) { transition-delay: 0.16s; }
+        .more-container.show:not(.recede-back) .more-option-btn:nth-child(3) { transition-delay: 0.22s; }
+        .more-container.show:not(.recede-back) .more-option-btn:nth-child(4) { transition-delay: 0.28s; }
+
+        .more-option-btn:hover {
+            background: rgba(255, 204, 0, 0.15);
+            border-color: #ffcc00;
+            color: #ffcc00;
+        }
+
+        .more-option-left {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+        }
+
+        .more-option-btn i.opt-icon {
+            color: #ffcc00;
+            font-size: 16px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .more-option-btn i.opt-arrow {
+            color: rgba(255, 204, 0, 0.75);
+            font-size: 13px;
+        }
+
+        /* قائمة نقاط البيع - صعود الكلمة والتفاف الأيقونة للأعلى ثم نزول القائمة من فوق لتحت */
+        .pos-container {
+            width: 100%;
+            background: rgba(12, 12, 12, 0.94);
+            border: 1px solid rgba(255, 204, 0, 0.45);
+            border-radius: 18px;
+            padding: 20px 22px 24px 22px;
+            position: relative;
+            z-index: 5;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.9), 0 0 22px rgba(255, 204, 0, 0.14);
+            display: none;
+            opacity: 0;
+            transform: scale(0.94);
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+            will-change: transform, opacity;
+        }
+
+        @supports ((-webkit-backdrop-filter: blur(12px)) or (backdrop-filter: blur(12px))) {
+            @media (min-width: 768px) {
+                .pos-container {
+                    background: rgba(10, 10, 10, 0.82);
+                    -webkit-backdrop-filter: blur(12px);
+                    backdrop-filter: blur(12px);
+                }
+            }
+        }
+
+        .pos-container.show {
+            display: block;
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .pos-container.hide-pos {
+            opacity: 0;
+            transform: scale(0.92) translateY(10px);
+            pointer-events: none;
+        }
+
+        .pos-top-hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-top: 4px;
+            margin-bottom: 18px;
+            padding: 0 26px;
+        }
+
+        /* الأيقونة تلتف وتصعد للأعلى فوق كلمة نقاط البيع */
+        .pos-hero-icon {
+            font-size: 26px;
+            color: #ffcc00;
+            filter: drop-shadow(0 0 10px rgba(255, 204, 0, 0.55));
+            transform: translateY(42px) rotate(-140deg) scale(0.82);
+            opacity: 0.4;
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+            margin-bottom: 6px;
+        }
+
+        /* كلمة نقاط البيع ترتفع للأعلى وتستقر تحت الأيقونة */
+        .pos-hero-title {
+            color: #ffcc00;
+            font-size: 18px;
+            font-weight: 900;
+            text-shadow: 0 0 12px rgba(255, 204, 0, 0.4);
+            transform: translateY(28px);
+            opacity: 0.5;
+            transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+        }
+
+        .pos-container.show:not(.hide-pos) .pos-hero-icon {
+            transform: translateY(0) rotate(0deg) scale(1);
+            opacity: 1;
+        }
+
+        .pos-container.show:not(.hide-pos) .pos-hero-title {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* قائمة نقاط البيع تبدأ بالظهور من فوق وتنزل للأسفل */
+        .pos-items {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .pos-item-card {
+            background: rgba(255, 204, 0, 0.05);
+            border: 1px solid rgba(255, 204, 0, 0.25);
+            border-radius: 11px;
+            padding: 11px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 800;
+            color: #f3f3f3;
+            opacity: 0;
+            transform: translateY(-16px);
+            transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+        }
+
+        .pos-container.show:not(.hide-pos) .pos-item-card {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .pos-container.show:not(.hide-pos) .pos-item-card:nth-child(1) { transition-delay: 0.28s; }
+        .pos-container.show:not(.hide-pos) .pos-item-card:nth-child(2) { transition-delay: 0.38s; }
+        .pos-container.show:not(.hide-pos) .pos-item-card:nth-child(3) { transition-delay: 0.48s; }
+
+        .pos-item-card span:last-child {
+            color: #ffcc00;
+            font-size: 12px;
+        }
+
+        /* كارت الحالة (الشاشة الثانية) - أعرض ومتناسق مع خلفية الموقع */
+        .status-container {
+            width: 100%;
+            background: rgba(12, 12, 12, 0.92);
+            border: 1px solid rgba(255, 204, 0, 0.45);
+            border-radius: 16px;
+            padding: 20px;
+            position: relative;
+            z-index: 4;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.9), 0 0 22px rgba(255, 204, 0, 0.12);
+            display: none;
+            opacity: 0;
+            transform: translateY(-20px) scale(0.96);
+            transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.45s;
+        }
+
+        @supports ((-webkit-backdrop-filter: blur(12px)) or (backdrop-filter: blur(12px))) {
+            @media (min-width: 768px) {
+                .status-container {
+                    background: rgba(10, 10, 10, 0.78);
+                    -webkit-backdrop-filter: blur(12px);
+                    backdrop-filter: blur(12px);
+                }
+            }
+        }
+
+        .status-container.show { display: block; opacity: 1; transform: translateY(0) scale(1); }
+
+        .back-btn {
+            position: absolute; top: 15px; left: 15px; background: transparent; border: none;
+            color: #ffcc00; font-size: 20px; cursor: pointer; transition: 0.2s;
+            filter: drop-shadow(0 0 5px rgba(255, 204, 0, 0.6));
+        }
+
+        .success-header {
+            text-align: center; color: #ffcc00; font-size: 17px; font-weight: 900;
+            margin-bottom: 18px; text-shadow: 0 0 12px rgba(255, 204, 0, 0.45);
+            margin-top: 4px;
+            padding: 0 24px;
+        }
+
+        /* تنسيق الجدول - متناسق مع الثيم الذهبي والأسود */
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 12px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 204, 0, 0.28);
+        }
+
+        .stats-table tr {
+            border-bottom: 1px solid rgba(255, 204, 0, 0.16);
+            background: rgba(255, 204, 0, 0.03);
+            opacity: 0;
+            transform: translateX(12px);
+            transition: all 0.35s ease-out;
+        }
+        .stats-table tr:nth-child(even) {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .stats-table tr:last-child { border-bottom: none; }
+
+        .status-container.show .stats-table tr { opacity: 1; transform: translateX(0); }
+        .status-container.show .stats-table tr:nth-child(1) { transition-delay: 0.15s; }
+        .status-container.show .stats-table tr:nth-child(2) { transition-delay: 0.25s; }
+        .status-container.show .stats-table tr:nth-child(3) { transition-delay: 0.35s; }
+        .status-container.show .stats-table tr:nth-child(4) { transition-delay: 0.45s; }
+
+        .stats-table td {
+            padding: 11px 14px;
+            color: #f2f2f2;
+            font-size: 13px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .stats-table td:last-child {
+            text-align: left;
+            color: #ffcc00;
+            font-weight: 800;
+        }
+        .stats-table td:first-child {
+            text-align: right;
+            color: #e0e0e0;
+        }
+
+        /* نافذة الواتساب - معدّلة للآيفون 6 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            background: rgba(15, 15, 15, 0.95); border: 2px solid #ffcc00; border-radius: 20px;
+            padding: 25px 20px; width: 100%; max-width: 280px; text-align: center;
+            box-shadow: 0 0 40px rgba(255, 204, 0, 0.3); animation: popIn 0.3s ease-out;
+        }
+
+        .modal-content h3 { color: #ffcc00; margin-bottom: 20px; font-size: 18px; font-weight: 800; }
+        .modal-btn {
+            display: flex; justify-content: center; align-items: center; gap: 10px;
+            width: 100%; padding: 12px; margin-bottom: 12px;
+            background: linear-gradient(135deg, #ffcc00 0%, #b59224 100%);
+            color: #000; text-decoration: none; border-radius: 10px; font-weight: 900; font-size: 16px;
+            border: none; cursor: pointer; transition: 0.2s;
+        }
+        .close-btn {
+            width: 100%; padding: 10px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #aaa; border-radius: 10px; cursor: pointer; font-weight: 700; margin-top: 5px; transition: 0.2s;
+        }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <form name="login" action="$(link-login-only)" method="post" style="width:100%; display:flex; justify-content:center; margin:0;">
+        <div class="main-content" id="mainContent">
+            
+            <!-- الشاشة الأولى -->
+            <div class="login-form-container" id="loginCard">
+                
+                <!-- شاشة الحظر -->
+                <div class="lockout-overlay" id="lockoutOverlay">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <h3>لقد تم حظرك مؤقتاً!</h3>
+                    <p>تجاوزت عدد المحاولات المسموح بها.</p>
+                    <p>يرجى الانتظار حتى ينتهي الوقت.</p>
+                    <div class="timer" id="lockoutTimer">03:00</div>
+                </div>
+
+                <div class="header-row">
+                    <label>إنجازاتك <span class="gold-star">★</span></label>
+                    <div class="phone-number" dir="ltr" onclick="openContactModal()">775815922</div>
+                </div>
+
+                <div class="swipe-area" id="swipeArea">
+                    <input type="text" name="username" id="cardInput" class="center-input" placeholder="رمز الكرت" maxlength="9" autocomplete="off">
+                    <div class="warning-text" id="warningText">اكتب ارقام انجليزي</div>
+                    
+                    <div class="avatar-container" id="avatarContainer">
+                        <i class="fa-solid fa-user avatar-icon"></i>
+                    </div>
+
+                    <div class="arm" id="arm">
+                        <svg class="hand-svg open-hand" viewBox="0 0 24 24" fill="#ffcc00"><path d="M10 2a2 2 0 0 1 2 2v5h1V4a2 2 0 1 1 4 0v7h1V6a2 2 0 1 1 4 0v9a7 7 0 0 1-7 7h-3a7 7 0 0 1-7-7v-3.5a2 2 0 1 1 4 0V10a2 2 0 0 1 2-2z"/></svg>
+                        <svg class="hand-svg fist-hand" viewBox="0 0 24 24" fill="#ffcc00"><path d="M18 11V6a2 2 0 0 0-4 0v5h-1V4a2 2 0 0 0-4 0v7H8V6a2 2 0 0 0-4 0v8c0 4.4 3.6 8 8 8h2c4.4 0 8-3.6 8-8v-6a2 2 0 1 0-4 0v3z"/><path d="M10 13.5h5M10 16.5h5M14 10.5v-4" stroke="#b59224" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    </div>
+
+                    <div class="swipe-handle" id="swipeHandle">
+                        سحب <i class="fa-solid fa-chevron-left"></i>
+                    </div>
+                </div>
+
+                <button type="button" class="login-btn" id="loginBtn">تسجيل الدخول</button>
+                <button type="button" class="more-btn" id="moreBtn">الـــمــــزيـــد</button>
+            </div>
+
+            <!-- قائمة المزيد - 4 خيارات -->
+            <div class="more-container" id="moreCard">
+                <button type="button" class="back-btn" id="moreBackBtn"><i class="fa-solid fa-arrow-left"></i></button>
+                <div class="more-header">المزيد</div>
+                <div class="more-list">
+                    <button type="button" class="more-option-btn" id="posOptionBtn">
+                        <span class="more-option-left">
+                            <i class="fa-solid fa-location-dot opt-icon"></i>
+                            <span>نقاط البيع</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left opt-arrow"></i>
+                    </button>
+                    <button type="button" class="more-option-btn">
+                        <span class="more-option-left">
+                            <i class="fa-solid fa-tags opt-icon"></i>
+                            <span>الخيار الثاني</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left opt-arrow"></i>
+                    </button>
+                    <button type="button" class="more-option-btn">
+                        <span class="more-option-left">
+                            <i class="fa-solid fa-circle-info opt-icon"></i>
+                            <span>الخيار الثالث</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left opt-arrow"></i>
+                    </button>
+                    <button type="button" class="more-option-btn">
+                        <span class="more-option-left">
+                            <i class="fa-solid fa-headset opt-icon"></i>
+                            <span>الخيار الرابع</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left opt-arrow"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- قائمة نقاط البيع -->
+            <div class="pos-container" id="posCard">
+                <button type="button" class="back-btn" id="posBackBtn"><i class="fa-solid fa-arrow-left"></i></button>
+                <div class="pos-top-hero">
+                    <i class="fa-solid fa-location-dot pos-hero-icon"></i>
+                    <div class="pos-hero-title">نقاط البيع</div>
+                </div>
+                <div class="pos-items">
+                    <div class="pos-item-card">
+                        <span>نقطة بيع 1</span>
+                        <span>متوفر</span>
+                    </div>
+                    <div class="pos-item-card">
+                        <span>نقطة بيع 2</span>
+                        <span>متوفر</span>
+                    </div>
+                    <div class="pos-item-card">
+                        <span>نقطة بيع 3</span>
+                        <span>متوفر</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- الشاشة الثانية -->
+            <div class="status-container" id="statusCard">
+                <button type="button" class="back-btn" id="backBtn"><i class="fa-solid fa-arrow-left"></i></button>
+                <div class="success-header">تم تسجيل الدخول بنجاح!</div>
+                <table class="stats-table">
+                    <tr><td>رمز الكرت</td><td id="displayCardCode" dir="ltr">***</td></tr>
+                    <tr><td>التنزيل</td><td id="displayDownload" dir="ltr">0 كيلوبايت</td></tr>
+                    <tr><td>الرفع</td><td id="displayUpload" dir="ltr">0 كيلوبايت</td></tr>
+                    <tr><td>الوقت المستهلك</td><td id="displayTime" dir="ltr">0 ثانية</td></tr>
+                </table>
+            </div>
+
+        </div>
+    </form>
+
+    <!-- النافذة المنبثقة للواتساب -->
+    <div id="contactModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>تواصل معنا</h3>
+            <a href="https://wa.me/775815922" class="modal-btn" target="_blank">
+                <i class="fa-brands fa-whatsapp" style="font-size: 20px;"></i> واتساب
+            </a>
+            <a href="tel:775815922" class="modal-btn">
+                <i class="fa-solid fa-phone" style="font-size: 18px;"></i> اتصال
+            </a>
+            <button class="close-btn" onclick="closeContactModal()">إغلاق</button>
+        </div>
+    </div>
+
+    <!-- استدعاء Three.js بالطريقة القديمة المتوافقة مع الأيفون القديم -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // كود الـ 3D
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 26);
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+        const yellowLight = new THREE.DirectionalLight(0xffcc00, 12);
+        yellowLight.position.set(15, 10, 10);
+        scene.add(yellowLight);
+        const whiteLight = new THREE.DirectionalLight(0xffffff, 6);
+        whiteLight.position.set(-15, 5, 10);
+        scene.add(whiteLight);
+
+        const xGroup = new THREE.Group();
+        const blackMetalMat = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9, roughness: 0.15 });
+        const goldLineMat = new THREE.LineBasicMaterial({ color: 0xffcc00 });
+        const barGeo = new THREE.BoxGeometry(16, 3, 3);
+        const edges = new THREE.EdgesGeometry(barGeo);
+
+        const bar1 = new THREE.Mesh(barGeo, blackMetalMat);
+        bar1.rotation.z = Math.PI / 4;
+        bar1.add(new THREE.LineSegments(edges, goldLineMat));
+        xGroup.add(bar1);
+
+        const bar2 = new THREE.Mesh(barGeo, blackMetalMat);
+        bar2.rotation.z = -Math.PI / 4;
+        bar2.add(new THREE.LineSegments(edges, goldLineMat));
+        xGroup.add(bar2);
+        scene.add(xGroup);
+
+        // النجوم
+        function createStarTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const context = canvas.getContext('2d');
+            
+            context.translate(32, 32);
+            context.beginPath();
+            context.moveTo(0, -25);
+            for (let i = 0; i < 5; i++) {
+                context.rotate(Math.PI / 5);
+                context.lineTo(0, -12);
+                context.rotate(Math.PI / 5);
+                context.lineTo(0, -25);
+            }
+            context.closePath();
+            
+            context.fillStyle = '#ffcc00';
+            context.shadowBlur = 10;
+            context.shadowColor = '#ffcc00';
+            context.fill();
+            
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const particlesGeo = new THREE.BufferGeometry();
+        const particlesCount = 400;
+        const posArray = new Float32Array(particlesCount * 3);
+        for(let i = 0; i < particlesCount * 3; i++) posArray[i] = (Math.random() - 0.5) * 60;
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        
+        const starTexture = createStarTexture();
+        const particlesMat = new THREE.PointsMaterial({ 
+            size: 1.0, 
+            map: starTexture, 
+            color: 0xffcc00, 
+            transparent: true, 
+            opacity: 0.9, 
+            blending: THREE.AdditiveBlending,
+            depthWrite: false 
+        });
+        
+        const particlesMesh = new THREE.Points(particlesGeo, particlesMat);
+        scene.add(particlesMesh);
+
+        let mouseX = 0, mouseY = 0;
+        window.addEventListener('touchmove', (e) => { mouseX = (e.touches[0].clientX / window.innerWidth) * 2 - 1; mouseY = (e.touches[0].clientY / window.innerHeight) * 2 - 1; }, { passive: true });
+        window.addEventListener('mousemove', (e) => { mouseX = (e.clientX / window.innerWidth) * 2 - 1; mouseY = (e.clientY / window.innerHeight) * 2 - 1; });
+
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+            xGroup.rotation.y = time * 0.4; xGroup.rotation.x = Math.sin(time * 0.4) * 0.2; xGroup.position.y = Math.sin(time * 1.5) * 0.5;
+            particlesMesh.rotation.y = time * 0.05; particlesMesh.rotation.x = time * 0.02;
+            camera.position.x += (mouseX * 4 - camera.position.x) * 0.05; camera.position.y += (-mouseY * 4 - camera.position.y) * 0.05; camera.lookAt(scene.position);
+            renderer.render(scene, camera);
+        }
+        animate();
+        window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    </script>
+
+    <script>
+        const card = document.getElementById('loginCard');
+
+        function tiltCard(clientX, clientY) {
+            if (!card || card.classList.contains('hide') || card.classList.contains('recede-back') || card.classList.contains('hidden-behind')) return;
+            const rx = ((window.innerHeight / 2 - clientY) / 60).toFixed(2);
+            const ry = ((window.innerWidth / 2 - clientX) / 60).toFixed(2);
+            card.style.transform = `rotateY(${ry}deg) rotateX(${rx}deg)`;
+        }
+
+        function resetTilt() {
+            if (!card || card.classList.contains('hide') || card.classList.contains('recede-back') || card.classList.contains('hidden-behind')) return;
+            card.style.transform = 'rotateY(0deg) rotateX(0deg)';
+        }
+
+        document.addEventListener('mousemove', (e) => tiltCard(e.pageX, e.pageY));
+        document.addEventListener('mouseleave', resetTilt);
+        document.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) tiltCard(e.touches[0].pageX, e.touches[0].pageY);
+        }, { passive: true });
+        document.addEventListener('touchend', resetTilt);
+    </script>
+
+    <script>
+        const mainContent = document.getElementById('mainContent');
+        const swipeHandle = document.getElementById('swipeHandle');
+        const arm = document.getElementById('arm');
+        const swipeArea = document.getElementById('swipeArea');
+        const cardInput = document.getElementById('cardInput');
+        const warningText = document.getElementById('warningText');
+        const avatarContainer = document.getElementById('avatarContainer');
+        const loginBtn = document.getElementById('loginBtn');
+        const moreBtn = document.getElementById('moreBtn');
+        const moreCard = document.getElementById('moreCard');
+        const moreBackBtn = document.getElementById('moreBackBtn');
+        const posOptionBtn = document.getElementById('posOptionBtn');
+        const posCard = document.getElementById('posCard');
+        const posBackBtn = document.getElementById('posBackBtn');
+        const backBtn = document.getElementById('backBtn');
+        
+        const statusCard = document.getElementById('statusCard');
+        const displayCardCode = document.getElementById('displayCardCode');
+        const displayDownload = document.getElementById('displayDownload');
+        const displayUpload = document.getElementById('displayUpload');
+        const displayTime = document.getElementById('displayTime');
+
+        const lockoutOverlay = document.getElementById('lockoutOverlay');
+        const lockoutTimerEl = document.getElementById('lockoutTimer');
+        const MAX_ATTEMPTS = 3;
+        const LOCKOUT_MINUTES = 3; 
+        let lockoutInterval;
+
+        let isDragging = false;
+        let startX = 0;
+        let maxDrag = 0; 
+        
+        let isUnlocked = false;
+        let timeInterval;
+        let dataInterval;
+        let timeSeconds = 0;
+        let downloadKB = 0;
+        let uploadKB = 0;
+
+        // 1. ترجع قائمة تسجيل الدخول للخلف وتصغر، ثم تطلع قائمة المزيد المكبّرة من وراها وتبرز قدام
+        moreBtn.addEventListener('click', () => {
+            if (localStorage.getItem('lockoutUntil')) return;
+
+            card.style.transform = '';
+            card.classList.add('recede-back');
+
+            setTimeout(() => {
+                card.classList.add('hidden-behind');
+                card.style.display = 'none';
+                mainContent.classList.add('more-wide');
+                moreCard.classList.remove('recede-back');
+                moreCard.style.display = 'block';
+                requestAnimationFrame(() => {
+                    moreCard.classList.add('show');
+                });
+            }, 340);
+        });
+
+        // 2. عند الرجوع من المزيد: قائمة المزيد ترجع للخلف ثم تطلع قائمة تسجيل الدخول قدام
+        moreBackBtn.addEventListener('click', () => {
+            moreCard.classList.add('recede-back');
+
+            setTimeout(() => {
+                moreCard.classList.remove('show');
+                moreCard.classList.remove('recede-back');
+                moreCard.style.display = 'none';
+                mainContent.classList.remove('more-wide');
+
+                card.style.display = 'block';
+                card.classList.add('recede-back');
+                requestAnimationFrame(() => {
+                    card.classList.remove('hidden-behind');
+                    requestAnimationFrame(() => {
+                        card.classList.remove('recede-back');
+                    });
+                });
+            }, 300);
+        });
+
+        // 3. عند الضغط على نقاط البيع: ارتفاع الكلمة والتفاف الأيقونة للأعلى ثم نزول القائمة من فوق لتحت
+        posOptionBtn.addEventListener('click', () => {
+            moreCard.classList.add('recede-back');
+
+            setTimeout(() => {
+                moreCard.classList.remove('show');
+                moreCard.classList.remove('recede-back');
+                moreCard.style.display = 'none';
+
+                posCard.classList.remove('hide-pos');
+                posCard.style.display = 'block';
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        posCard.classList.add('show');
+                    });
+                });
+            }, 260);
+        });
+
+        // 4. الرجوع من قائمة نقاط البيع إلى قائمة المزيد
+        posBackBtn.addEventListener('click', () => {
+            posCard.classList.add('hide-pos');
+
+            setTimeout(() => {
+                posCard.classList.remove('show');
+                posCard.classList.remove('hide-pos');
+                posCard.style.display = 'none';
+
+                moreCard.style.display = 'block';
+                requestAnimationFrame(() => {
+                    moreCard.classList.add('show');
+                });
+            }, 280);
+        });
+
+        function showWarning(message) {
+            warningText.textContent = message;
+            warningText.classList.add('show');
+            swipeArea.style.borderColor = '#ff4d4d';
+            
+            swipeHandle.style.opacity = '0';
+            avatarContainer.style.opacity = '0';
+            cardInput.style.opacity = '0';
+
+            clearTimeout(window.warningTimeout);
+            window.warningTimeout = setTimeout(() => {
+                if(!localStorage.getItem('lockoutUntil')) {
+                    warningText.classList.remove('show');
+                    swipeArea.style.borderColor = 'rgba(255, 255, 255, 0.15)';
+                    cardInput.style.opacity = '1';
+                    
+                    if (cardInput.value.length === 0) {
+                        swipeHandle.style.opacity = '1';
+                        avatarContainer.style.opacity = '1';
+                    }
+                }
+            }, 2500);
+        }
+
+        function checkLockout() {
+            const lockUntil = localStorage.getItem('lockoutUntil');
+            if (lockUntil) {
+                const now = new Date().getTime();
+                if (now < lockUntil) {
+                    showLockoutUI(lockUntil - now);
+                } else {
+                    localStorage.removeItem('lockoutUntil');
+                    localStorage.removeItem('failedAttempts');
+                }
+            }
+        }
+
+        function showLockoutUI(remainingMs) {
+            lockoutOverlay.classList.add('show');
+            swipeHandle.style.opacity = '0';
+            avatarContainer.style.opacity = '0';
+            
+            clearInterval(lockoutInterval);
+            lockoutInterval = setInterval(() => {
+                const now = new Date().getTime();
+                const lockUntil = parseInt(localStorage.getItem('lockoutUntil'));
+                
+                if (now >= lockUntil) {
+                    clearInterval(lockoutInterval);
+                    lockoutOverlay.classList.remove('show');
+                    localStorage.removeItem('lockoutUntil');
+                    localStorage.removeItem('failedAttempts');
+                    swipeHandle.style.opacity = '1';
+                    avatarContainer.style.opacity = '1';
+                    cardInput.value = "";
+                } else {
+                    let secondsLeft = Math.floor((lockUntil - now) / 1000);
+                    let mins = Math.floor(secondsLeft / 60);
+                    let secs = secondsLeft % 60;
+                    lockoutTimerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                }
+            }, 1000);
+        }
+
+        function registerFailedAttempt() {
+            let attempts = parseInt(localStorage.getItem('failedAttempts')) || 0;
+            attempts++;
+            localStorage.setItem('failedAttempts', attempts);
+
+            if (attempts >= MAX_ATTEMPTS) {
+                const lockUntil = new Date().getTime() + (LOCKOUT_MINUTES * 60 * 1000);
+                localStorage.setItem('lockoutUntil', lockUntil);
+                showLockoutUI(LOCKOUT_MINUTES * 60 * 1000);
+                showWarning("تجاوزت عدد المحاولات، تم الحظر");
+            } else {
+                showWarning("الرمز غير صحيح أو مستخدم");
+            }
+        }
+
+        checkLockout();
+
+        cardInput.addEventListener('input', (e) => {
+            let val = e.target.value;
+            const hasInvalid = /[^0-9]/.test(val);
+
+            if (hasInvalid) {
+                cardInput.value = ""; 
+                showWarning("اكتب ارقام انجليزي");
+                return;
+            }
+
+            if (val.length > 9) { val = val.slice(0, 9); }
+            cardInput.value = val;
+            
+            if (val.length > 0) {
+                swipeHandle.style.opacity = '0';
+                avatarContainer.style.opacity = '0';
+            } else {
+                swipeHandle.style.opacity = '1';
+                avatarContainer.style.opacity = '1';
+            }
+        });
+
+        loginBtn.addEventListener('click', () => {
+            if (localStorage.getItem('lockoutUntil')) return;
+
+            let val = cardInput.value.trim();
+
+            if (val.length === 0) {
+                showWarning("اكتب الرمز");
+                return;
+            }
+
+            localStorage.setItem('savedCard', val);
+
+            // إظهار قائمة الحالة (الشاشة الثانية) بعرض متناسق
+            card.classList.add('hide');
+            setTimeout(() => {
+                card.style.display = 'none';
+                mainContent.classList.add('wide');
+                let maskedCode = val;
+                if (val.length > 3) {
+                    maskedCode = "***" + val.slice(-3);
+                }
+                displayCardCode.textContent = maskedCode;
+                statusCard.classList.add('show');
+                startSimulation();
+            }, 350);
+        });
+
+        backBtn.addEventListener('click', () => {
+            statusCard.classList.remove('show');
+            setTimeout(() => {
+                mainContent.classList.remove('wide');
+                card.style.display = 'block';
+                requestAnimationFrame(() => {
+                    card.classList.remove('hide');
+                });
+            }, 350);
+        });
+
+        function startSimulation() {
+            clearInterval(timeInterval);
+            clearInterval(dataInterval);
+            
+            timeInterval = setInterval(() => {
+                timeSeconds++;
+                if (timeSeconds < 60) {
+                    displayTime.textContent = timeSeconds + " ثانية";
+                } else {
+                    let mins = Math.floor(timeSeconds / 60);
+                    let secs = timeSeconds % 60;
+                    displayTime.textContent = mins + " د و " + secs + " ث";
+                }
+            }, 1000);
+
+            dataInterval = setInterval(() => {
+                downloadKB += Math.floor(Math.random() * 40) + 5;
+                uploadKB += Math.floor(Math.random() * 15) + 1;
+                displayDownload.textContent = downloadKB + " كيلوبايت";
+                displayUpload.textContent = uploadKB + " كيلوبايت";
+            }, 1200);
+        }
+
+        swipeHandle.addEventListener('pointerdown', (e) => {
+            if (isUnlocked || localStorage.getItem('lockoutUntil')) return;
+            isDragging = true;
+            startX = e.clientX;
+            
+            let handleRect = swipeHandle.getBoundingClientRect();
+            let areaRect = swipeArea.getBoundingClientRect();
+            
+            maxDrag = handleRect.left - areaRect.left - 2; 
+            
+            swipeHandle.style.transition = 'none'; 
+        });
+
+        swipeHandle.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            let currentX = e.clientX;
+            let distance = startX - currentX; 
+            
+            if (distance > 0) {
+                distance = Math.min(distance, maxDrag); 
+                
+                swipeHandle.style.transform = `translate(-${distance}px, -50%)`;
+                let opacity = 1 - (distance / 100);
+                cardInput.style.opacity = Math.max(0, opacity);
+                warningText.classList.remove('show');
+            }
+        });
+
+        function resetSwipe() {
+            if (isUnlocked) return;
+            swipeHandle.style.transition = 'transform 0.3s cubic-bezier(0.25, 1.5, 0.5, 1)';
+            swipeHandle.style.transform = 'translate(0px, -50%)';
+            cardInput.style.transition = 'opacity 0.3s ease';
+            cardInput.style.opacity = '1'; 
+        }
+
+        swipeHandle.addEventListener('pointerup', (e) => {
+            if (!isDragging) return;
+            isDragging = false;
+            
+            let distance = startX - e.clientX; 
+
+            if (distance > maxDrag * 0.8) {
+                swipeHandle.style.transition = 'none';
+                swipeHandle.style.transform = `translate(-${maxDrag}px, -50%)`;
+
+                setTimeout(() => {
+                    arm.classList.add('waving'); 
+                    arm.style.transition = 'width 0.6s cubic-bezier(0.25, 1, 0.5, 1)'; 
+                    arm.style.width = `${maxDrag + 20}px`; 
+                    
+                    setTimeout(() => {
+                        arm.classList.remove('waving'); 
+                        arm.classList.add('reach'); 
+                        swipeHandle.classList.add('grabbed'); 
+                        
+                        card.style.transform = 'scale(1.02) translateX(2px)';
+                        setTimeout(() => card.style.transform = 'scale(1) translateX(0)', 150);
+
+                        setTimeout(() => {
+                            arm.style.transition = 'width 0.15s ease-in, opacity 0.15s ease-in';
+                            swipeHandle.style.transition = 'transform 0.15s ease-in, opacity 0.15s ease-in';
+                            arm.style.width = '0px'; 
+                            arm.classList.remove('reach'); 
+                            swipeHandle.style.transform = `translate(0px, -50%)`; 
+
+                            setTimeout(() => {
+                                swipeHandle.classList.remove('grabbed'); 
+                                
+                                const currentInput = cardInput.value.trim();
+                                const savedCard = localStorage.getItem('savedCard');
+                                let finalValue = currentInput || savedCard;
+
+                                if (!finalValue) {
+                                    isUnlocked = false;
+                                    swipeHandle.style.display = 'flex';
+                                    arm.style.display = 'flex';
+                                    avatarContainer.style.display = 'flex';
+                                    
+                                    swipeHandle.style.opacity = '1';
+                                    arm.style.opacity = '1';
+                                    avatarContainer.style.opacity = '1';
+                                    swipeHandle.style.transform = `translate(0px, -50%)`;
+                                    cardInput.style.opacity = '1';
+                                    
+                                    showWarning("اكتب الرمز");
+                                } else {
+                                    cardInput.value = finalValue;
+                                    localStorage.setItem('savedCard', finalValue); 
+                                    
+                                    swipeHandle.style.opacity = '0'; 
+                                    arm.style.opacity = '0'; 
+                                    avatarContainer.style.opacity = '0';
+                                    
+                                    cardInput.style.opacity = '1';
+                                    cardInput.style.color = '#ffcc00';
+                                    cardInput.style.pointerEvents = 'none'; 
+                                    
+                                    swipeHandle.style.display = 'none';
+                                    arm.style.display = 'none';
+                                    avatarContainer.style.display = 'none';
+                                }
+                                card.style.transform = 'scale(1.03)';
+                                setTimeout(() => card.style.transform = 'scale(1)', 200);
+                            }, 150);
+                        }, 400); 
+                    }, 600); 
+                }, 100);
+                isUnlocked = true;
+            } else {
+                resetSwipe();
+            }
+        });
+
+        swipeHandle.addEventListener('pointercancel', () => {
+            isDragging = false;
+            resetSwipe();
+        });
+
+        function openContactModal() { document.getElementById('contactModal').style.display = 'flex'; }
+        function closeContactModal() { document.getElementById('contactModal').style.display = 'none'; }
+        window.onclick = function(event) {
+            var modal = document.getElementById('contactModal');
+            if (event.target == modal) closeContactModal();
+        }
+
+        window.addEventListener('load', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const error = urlParams.get('error');
+            
+            if (error) {
+                registerFailedAttempt();
+            }
+        });
+    </script>
+
+</body>
+</html>
